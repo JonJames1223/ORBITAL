@@ -143,6 +143,21 @@ def http_error_message(status):
         return "The NASA request failed."
     return f"The NASA request failed (HTTP {status})."
 
+def validate_date_range(start_date, end_date):
+    try:
+        start = date.fromisoformat(start_date)
+        end = date.fromisoformat(end_date)
+    except ValueError as err:
+        raise ValueError("Enter valid calendar dates in YYYY-MM-DD format.") from err
+
+    if start.isoformat() != start_date or end.isoformat() != end_date:
+        raise ValueError("Use YYYY-MM-DD for both dates, including the hyphens.")
+    if end < start:
+        raise ValueError("The end date cannot be earlier than the start date.")
+    if (end - start).days > 6:
+        raise ValueError("Choose a range of 7 days or fewer, including both the start and end dates.")
+
+
 def get_date_range():
     print("1. View the next 7 days\n2. Enter a custom date range")
     while True:
@@ -154,12 +169,40 @@ def get_date_range():
         elif user_input == "2":
             start_date = input("Enter start date (YYYY-MM-DD): ").strip()
             end_date = input("Enter end date (YYYY-MM-DD): ").strip()
+
+            try:
+                validate_date_range(start_date, end_date)
+            except ValueError as err:
+                print(f"Invalid date range: {err}")
+                continue
             return start_date, end_date
+
         else:
             print("Must input '1' or '2'")
 
-def validate_date_range(start_date, end_date):
+def find_fastest_asteroid(asteroids):
+    if not asteroids:
+        return None
+    fastest = max(asteroids, key=lambda asteroid: asteroid.get("velocity_kmh"))
+    return fastest
+
+
+def sort_asteroids(asteroids, sort_by, descending=False):
+    fields = {
+        "distance": "miss_distance_km",
+        "diameter": "diameter_max_m",
+        "velocity": "velocity_kmh",
+        "date": "date",
+    }
+    field = fields.get(sort_by, sort_by)
+    if field not in fields.values():
+        raise ValueError("Sort by distance, diameter, velocity, or date.")
+
+    return sorted(asteroids, key=lambda asteroid: asteroid[field], reverse=descending)
+
+def asteroid_menu(asteroids):
     pass
+    #implementing interactive terminal menu next
 
 
 def main():
@@ -186,7 +229,7 @@ def main():
         closest = find_closest_asteroid(parsed_asteroids)
         largest = find_largest_asteroid(parsed_asteroids)
         hazard = filter_hazardous_asteroids(parsed_asteroids)
-        #display_asteroids(parsed_asteroids)
+        display_asteroids(parsed_asteroids)
         return 0
 
     print(message, file=sys.stderr)
