@@ -3,6 +3,7 @@ import sys
 from math import isfinite
 
 import requests
+from datetime import date, timedelta
 from dotenv import load_dotenv
 from requests.exceptions import (
     ConnectionError,
@@ -112,7 +113,6 @@ def filter_hazardous_asteroids(asteroids):
 
 
 def display_asteroids(asteroids):
-    print("========================================\nORBITAL\n========================================")
     if not asteroids:
         print("No current data available!")
     for asteroid in asteroids:
@@ -143,10 +143,31 @@ def http_error_message(status):
         return "The NASA request failed."
     return f"The NASA request failed (HTTP {status})."
 
+def get_date_range():
+    print("1. View the next 7 days\n2. Enter a custom date range")
+    while True:
+        user_input = input("Select an option: ")
+        if user_input == "1":
+            today = date.today()
+            end_date = today + timedelta(days=6)
+            return today.isoformat(), end_date.isoformat()
+        elif user_input == "2":
+            start_date = input("Enter start date (YYYY-MM-DD): ").strip()
+            end_date = input("Enter end date (YYYY-MM-DD): ").strip()
+            return start_date, end_date
+        else:
+            print("Must input '1' or '2'")
+
+def validate_date_range(start_date, end_date):
+    pass
+
 
 def main():
+    print("========== ORBITAL ==========")
+    start_date, end_date = get_date_range()
+
     try:
-        data = fetch_asteroids("2026-12-20", "2026-12-21")
+        data = fetch_asteroids(start_date, end_date)
         parsed_asteroids = parse_asteroids(data)
     except OrbitalError as err:
         message = str(err)
@@ -165,7 +186,7 @@ def main():
         closest = find_closest_asteroid(parsed_asteroids)
         largest = find_largest_asteroid(parsed_asteroids)
         hazard = filter_hazardous_asteroids(parsed_asteroids)
-        display_asteroids(parsed_asteroids)
+        #display_asteroids(parsed_asteroids)
         return 0
 
     print(message, file=sys.stderr)
