@@ -115,7 +115,9 @@ def filter_hazardous_asteroids(asteroids):
 def display_asteroids(asteroids):
     if not asteroids:
         print("No current data available!")
+
     for asteroid in asteroids:
+        print("\n----------------------------------------")
         print(f"Asteroid: {asteroid['name']}")
         print(f"Approach Date: {asteroid['date']}")
         print(f"Estimated Diameter: {asteroid['diameter_min_m']:,.2f} - {asteroid['diameter_max_m']:,.2f} m")
@@ -125,7 +127,7 @@ def display_asteroids(asteroids):
             print("Potentially Hazardous: Yes")
         else:
             print("Potentially Hazardous: No")
-        print("----------------------------------------")
+        print("----------------------------------------\n")
 
 
 def http_error_message(status):
@@ -158,14 +160,18 @@ def validate_date_range(start_date, end_date):
         raise ValueError("Choose a range of 7 days or fewer, including both the start and end dates.")
 
 
+def default_date_range():
+    today = date.today()
+    end_date = today + timedelta(days=6)
+    return today.isoformat(), end_date.isoformat()
+
+
 def get_date_range():
     print("1. View the next 7 days\n2. Enter a custom date range")
     while True:
         user_input = input("Select an option: ")
         if user_input == "1":
-            today = date.today()
-            end_date = today + timedelta(days=6)
-            return today.isoformat(), end_date.isoformat()
+            return default_date_range()
         elif user_input == "2":
             start_date = input("Enter start date (YYYY-MM-DD): ").strip()
             end_date = input("Enter end date (YYYY-MM-DD): ").strip()
@@ -200,18 +206,66 @@ def sort_asteroids(asteroids, sort_by, descending=False):
 
     return sorted(asteroids, key=lambda asteroid: asteroid[field], reverse=descending)
 
+
+def get_sort_options():
+    fields = {"1": "distance", "2": "diameter", "3": "velocity", "4": "date"}
+    print("1. Miss distance\n2. Maximum estimated diameter\n3. Velocity\n4. Approach date")
+    while True:
+        choice = input("Sort by (1-4): ").strip()
+        if choice in fields:
+            break
+        print("Choose a number from 1 to 4.")
+
+    while True:
+        order = input("1. Ascending or 2. Descending: ").strip()
+        if order in ("1", "2"):
+            return fields[choice], order == "2"
+        print("Choose 1 or 2.")
+
+
 def asteroid_menu(asteroids):
-    pass
-    #implementing interactive terminal menu next
+    while True:
+        print("1. View all asteroids")
+        print("2. View closest asteroid")
+        print("3. View largest asteroid")
+        print("4. View fastest asteroid")
+        print("5. View potentially hazardous asteroids")
+        print("6. Sort asteroids")
+        print("7. Change date range")
+        print("8. Exit")
+        user_input = input("Select an option: ").strip()
+        if user_input == "1":
+            display_asteroids(asteroids)
+        elif user_input == "2":
+            closest = find_closest_asteroid(asteroids)
+            display_asteroids([closest] if closest is not None else [])
+        elif user_input == "3":
+            largest = find_largest_asteroid(asteroids)
+            display_asteroids([largest] if largest is not None else [])
+        elif user_input == "4":
+            fastest = find_fastest_asteroid(asteroids)
+            display_asteroids([fastest] if fastest is not None else [])
+        elif user_input == "5":
+            hazardous = filter_hazardous_asteroids(asteroids)
+            if hazardous:
+                display_asteroids(hazardous)
+            else:
+                print("No potentially hazardous asteroids found in this date range.")
+        elif user_input == "6":
+            sort_by, descending = get_sort_options()
+            display_asteroids(sort_asteroids(asteroids, sort_by, descending))
+        elif user_input == "7":
+            return get_date_range()
+        elif user_input == "8":
+            return
+        else:
+            print("Choose a number from 1 to 8.")
 
 
-def main():
-    print("========== ORBITAL ==========")
-    start_date, end_date = get_date_range()
-
+def load_asteroids(start_date, end_date):
     try:
         data = fetch_asteroids(start_date, end_date)
-        parsed_asteroids = parse_asteroids(data)
+        return parse_asteroids(data)
     except OrbitalError as err:
         message = str(err)
     except Timeout:
@@ -225,15 +279,31 @@ def main():
         message = "NASA returned an unreadable response. Please try again later."
     except RequestException:
         message = "Unable to retrieve asteroid data from NASA. Please try again later."
-    else:
-        closest = find_closest_asteroid(parsed_asteroids)
-        largest = find_largest_asteroid(parsed_asteroids)
-        hazard = filter_hazardous_asteroids(parsed_asteroids)
-        display_asteroids(parsed_asteroids)
-        return 0
-
     print(message, file=sys.stderr)
-    return 1
+    return None
+
+
+def main():
+    print("========== ORBITAL ==========")
+    current_range = default_date_range()
+    asteroids = load_asteroids(*current_range)
+    if asteroids is None:
+        return 1
+
+    while True:
+        print(f"Date range: {current_range[0]} to {current_range[1]}")
+        new_range = asteroid_menu(asteroids)
+        if new_range is None:
+            return 0
+        if new_range == current_range:
+            continue
+
+        new_asteroids = load_asteroids(*new_range)
+        if new_asteroids is not None:
+            current_range = new_range
+            asteroids = new_asteroids
+        else:
+            print("Keeping the previous date range.")
 
 
 if __name__ == "__main__":
