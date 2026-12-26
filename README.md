@@ -2,13 +2,14 @@
 
 A Python command-line app that retrieves near-Earth asteroid data from NASA's NeoWs API.
 
-## Setup
+## Setup on Windows
 
-1. Install Python 3.11 or newer.
-2. Install the dependencies:
+1. Install Python 3.11 or newer. ORBITAL has been tested with Python 3.13.
+2. From the project folder, create a virtual environment and install the dependencies in PowerShell.
 
    ```powershell
-   python -m pip install requests python-dotenv
+   py -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
    ```
 
 3. Create a `.env` file in the project folder and add your NASA API key:
@@ -21,10 +22,23 @@ A Python command-line app that retrieves near-Earth asteroid data from NASA's Ne
 
 ## Run
 
+Run ORBITAL with the project's Python interpreter. This works even when PowerShell blocks activation scripts.
+
 ```powershell
-python main.py
+.\.venv\Scripts\python.exe main.py
 ```
 
 The app loads the next seven days of asteroid data by default. Use the terminal menu to view all asteroids, find the closest, largest, or fastest, filter potentially hazardous objects, sort results, or choose another date range.
+
+For each asteroid, ORBITAL matches Earth encounters to the feed date. If several valid encounters match, it shows the closest one's miss distance and relative velocity. Records without a valid match are skipped.
+
+## Run the tests
+
+The pytest suite uses synthetic encounters and simulated requests. It runs offline without a NASA API key.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest -q
+```
 
 Keep `.env` private; it contains your API key and is excluded from Git.

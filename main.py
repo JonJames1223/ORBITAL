@@ -45,6 +45,34 @@ def parse_measurement(value):
     return number
 
 
+def parse_earth_approach(approaches, feed_date):
+    """Return the distance and velocity of the closest valid Earth pass on this date."""
+    if not isinstance(approaches, list):
+        raise ValueError("Invalid close approach list")
+
+    closest = None
+    for approach in approaches:
+        if not isinstance(approach, dict):
+            continue
+        if approach.get("orbiting_body") != "Earth":
+            continue
+        if approach.get("close_approach_date") != feed_date:
+            continue
+
+        try:
+            distance = parse_measurement(approach["miss_distance"]["kilometers"])
+            velocity = parse_measurement(approach["relative_velocity"]["kilometers_per_hour"])
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+
+        if closest is None or distance < closest[0]:
+            closest = (distance, velocity)
+
+    if closest is None:
+        raise ValueError("No valid Earth approach for the feed date")
+    return closest
+
+
 def parse_asteroids(data):
     if not isinstance(data, dict) or not isinstance(data.get("near_earth_objects"), dict):
         raise OrbitalError("NASA returned an unexpected asteroid feed.")
@@ -63,14 +91,12 @@ def parse_asteroids(data):
                     raise ValueError("Invalid asteroid details")
 
                 diameter = asteroid["estimated_diameter"]["meters"]
-                approach = asteroid["close_approach_data"][0]
                 minimum = parse_measurement(diameter["estimated_diameter_min"])
                 maximum = parse_measurement(diameter["estimated_diameter_max"])
                 if minimum > maximum:
                     raise ValueError("Invalid diameter range")
-                distance = parse_measurement(approach["miss_distance"]["kilometers"])
-                velocity = parse_measurement(approach["relative_velocity"]["kilometers_per_hour"])
-            except (KeyError, IndexError, TypeError, ValueError, OverflowError):
+                distance, velocity = parse_earth_approach(asteroid["close_approach_data"], date)
+            except (KeyError, TypeError, ValueError, OverflowError):
                 skipped += 1
                 continue
 
